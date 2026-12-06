@@ -207,8 +207,11 @@ class LLMService:
                     raise last_content_error from last_validation
                 raise last_content_error
 
-            self._logger.info(
-                "llm_content_retry", extra={"attempt": attempt + 1, "fields": fields}
+            self._logger.warning(
+                "llm_content_retry attempt=%s fields=%s",
+                attempt + 1,
+                fields,
+                extra={"attempt": attempt + 1, "fields": fields},
             )
             extra_note = self._correction_note(fields)
 

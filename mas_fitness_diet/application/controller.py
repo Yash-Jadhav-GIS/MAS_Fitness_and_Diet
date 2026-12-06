@@ -119,7 +119,9 @@ def generate_user_report(
 
     except EXPECTED_ERRORS as exc:
         logger.warning(
-            "report_request_failed",
+            "report_request_failed error_code=%s exception=%s",
+            getattr(exc, "error_code", "INTERNAL_ERROR"),
+            type(exc).__name__,
             extra={
                 "request_id": request_id,
                 "error_code": getattr(exc, "error_code", "INTERNAL_ERROR"),
@@ -133,7 +135,10 @@ def generate_user_report(
         )
     except Exception:
         # No stack traces, prompts, profile data or secrets reach the UI.
-        logger.exception("report_request_unexpected_error", extra={"request_id": request_id})
+        logger.exception(
+            "report_request_unexpected_error error_code=INTERNAL_ERROR",
+            extra={"request_id": request_id},
+        )
         return ReportResponse(
             success=False,
             message=MasError().detail,
