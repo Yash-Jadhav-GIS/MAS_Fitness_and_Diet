@@ -6,7 +6,7 @@ downloadable, personalized fitness and nutrition PDF.
 - **UI:** Streamlit
 - **Orchestration:** LangGraph (profile analysis → safety routing → parallel
   nutrition/fitness generation → aggregation → validation → PDF)
-- **LLM:** Groq (model configurable, default `llama-3.3-70b-versatile`)
+- **LLM:** Groq (model configurable, default `openai/gpt-oss-120b` — a free-tier model)
 - **Contracts:** Pydantic v2 · **PDF:** ReportLab · **Config:** python-dotenv
 
 > The app is informational. It is **not** medical advice, diagnosis, or treatment.
@@ -73,8 +73,16 @@ See `mas_fitness_diet/tests/README.md` if present for details.
 
    ```toml
    GROQ_API_KEY = "your_own_key_here"
-   GROQ_MODEL = "llama-3.3-70b-versatile"
+   GROQ_MODEL = "openai/gpt-oss-120b"
    ```
+
+   Get a **free** key at <https://console.groq.com/keys> (no card needed).
+   Free models include `openai/gpt-oss-120b`, `openai/gpt-oss-20b` and
+   `qwen/qwen3.8-27b`; Llama 3.3 70B is Enterprise-only on Groq. Limits are
+   published at <https://console.groq.com/docs/rate-limits> (a tightening to
+   10 requests/minute and 100 requests/day was announced for 14 Dec 2026).
+   Never use keys from public "free key" lists — they are leaked keys that get
+   revoked and can expose your usage to strangers.
 
    Choose your own supported Groq model if desired. **Do not** put the key in
    `.env`, `app.py`, or any file in the repository.

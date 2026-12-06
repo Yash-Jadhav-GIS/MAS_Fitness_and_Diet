@@ -41,7 +41,9 @@ BMI_CATEGORIES = (
     (float("inf"), "Obese range"),
 )
 
-DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
+# Groq Free Plan model (Llama 3.3 70B is Enterprise-only as of Aug 2026).
+# Any currently supported model can be selected via GROQ_MODEL.
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
 MAX_CORRECTION_ATTEMPTS = 2
 MAX_TRANSPORT_RETRIES = 3
 MAX_COMPLETION_TOKENS = 4096

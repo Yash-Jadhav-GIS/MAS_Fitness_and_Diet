@@ -66,7 +66,7 @@ it and the check that verifies it. Source of truth: `gym-context/HLD.md`
 
 | Open decision | Chosen implementation |
 |---|---|
-| Exact Groq model | `llama-3.3-70b-versatile` as default via `GROQ_MODEL`; overridable in `.env`/secrets |
+| Exact Groq model | `openai/gpt-oss-120b` as default via `GROQ_MODEL`; overridable in `.env`/secrets. Changed from Llama 3.3 70B because Llama moved to Groq's Enterprise tier in Aug 2026; gpt-oss is on the free tier |
 | Token / temperature | Shared defaults: 4096 completion tokens, temperature 0.2, 60 s timeout; all configurable |
 | Structured output method | Groq JSON mode + explicit Pydantic validation; markdown fences stripped; never assume valid JSON |
 | Nutrition methodology | LLM drafts estimates; deterministic checks bound plausible targets; all estimates nullable and disclaimed |
