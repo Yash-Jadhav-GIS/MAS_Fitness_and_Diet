@@ -44,7 +44,7 @@ Rules:
 - Each day needs breakfast, lunch and dinner; snack may be null.
 - Describe meals briefly with approximate portions suitable for the cuisine.
 - Respect food_preference, cuisine_preference, budget, allergies, dietary_restrictions and foods_to_avoid.
-- Keep daily_targets values null unless a responsible estimate is possible; explain uncertainty in safety_notes.
+- `daily_targets` must be a JSON object, e.g. {{"calories": 1900, "protein_g": 70, "carbs_g": 240, "fat_g": 55, "note": "Estimates only"}}. Numeric fields must be plain JSON numbers without units or text (never "1900 kcal"); use null when an estimate is not responsible.
 
 Return one JSON object matching this schema exactly:
 {json.dumps(NutritionPlan.model_json_schema(), ensure_ascii=False, indent=2)}"""

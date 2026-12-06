@@ -122,36 +122,18 @@ class LLMService:
 
         return completion.choices[0].message.content
 
-    def generate_structured(
-        self,
-        system_prompt: str,
-        user_prompt: str,
-        response_schema: Type[BaseModel],
-    ) -> BaseModel:
-        """Call Groq, parse JSON and validate against ``response_schema``."""
-
-        if self._client is None and not self.settings.is_llm_configured:
-            raise ConfigurationError()
+    def _request_with_transport_retries(
+        self, system_prompt: str, user_prompt: str
+    ) -> str | None:
+        """Handle rate limits/timeouts only; content errors are handled outside."""
 
         last_error: Exception | None = None
         for attempt in range(self.settings.max_transport_retries + 1):
             try:
-                content = self._request_completion(system_prompt, user_prompt)
-                payload = parse_json_response(content)
-                return response_schema.model_validate(payload)
-            except StructuredOutputError:
-                # Content problems belong to the bounded correction loop.
-                raise
-            except ValidationError as exc:
-                fields = ", ".join(
-                    str(item.get("loc", ("?",))[0]) for item in exc.errors()[:5]
-                )
-                raise StructuredOutputError(
-                    f"response did not match the required structure ({fields})"
-                ) from exc
+                return self._request_completion(system_prompt, user_prompt)
             except Exception as exc:
                 if not is_transient_error(exc):
-                    raise LLMServiceError() from exc
+                    raise
                 last_error = exc
                 if attempt < self.settings.max_transport_retries:
                     delay = self.settings.retry_base_delay_seconds * (2**attempt)
@@ -161,5 +143,74 @@ class LLMService:
                     )
                     if delay:
                         time.sleep(delay)
-
         raise LLMServiceError() from last_error
+
+    @staticmethod
+    def _correction_note(fields: str) -> str:
+        """A short, value-free instruction appended on a content retry."""
+
+        return (
+            "\n\nYOUR PREVIOUS RESPONSE FAILED STRUCTURE VALIDATION on: "
+            + fields
+            + ". Return ONLY a JSON object that matches the schema exactly. "
+            "Numeric fields must be plain JSON numbers with no units or text "
+            '(for example 1900, not "1900 kcal"); use null for values you cannot '
+            "estimate; nested fields must be JSON objects with the required keys. "
+            "No markdown fences, no commentary, no extra top-level fields."
+        )
+
+    def generate_structured(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        response_schema: Type[BaseModel],
+    ) -> BaseModel:
+        """Call Groq, parse JSON and validate against ``response_schema``.
+
+        Malformed JSON or schema-mismatched fields are retried a bounded number
+        of times with stricter instructions. Transport errors are retried
+        separately inside ``_request_with_transport_retries``.
+        """
+
+        if self._client is None and not self.settings.is_llm_configured:
+            raise ConfigurationError()
+
+        extra_note = ""
+        last_content_error: StructuredOutputError | None = None
+        last_validation: ValidationError | None = None
+
+        for attempt in range(self.settings.max_content_retries + 1):
+            try:
+                content = self._request_with_transport_retries(
+                    system_prompt, user_prompt + extra_note
+                )
+                payload = parse_json_response(content)
+                return response_schema.model_validate(payload)
+            except StructuredOutputError as exc:
+                # No raw content or values are logged or echoed back.
+                last_content_error = exc
+                fields = "the root JSON object (invalid or non-JSON response)"
+            except ValidationError as exc:
+                last_validation = exc
+                items = exc.errors()[:5]
+                fields = ", ".join(
+                    ".".join(str(part) for part in item.get("loc", ("?",)))
+                    for item in items
+                )
+                last_content_error = StructuredOutputError(
+                    f"response did not match the required structure ({fields})"
+                )
+
+            if attempt >= self.settings.max_content_retries:
+                assert last_content_error is not None
+                if last_validation is not None:
+                    raise last_content_error from last_validation
+                raise last_content_error
+
+            self._logger.info(
+                "llm_content_retry", extra={"attempt": attempt + 1, "fields": fields}
+            )
+            extra_note = self._correction_note(fields)
+
+        assert last_content_error is not None
+        raise last_content_error

@@ -69,6 +69,7 @@ class Settings:
     groq_api_key: str = ""
     groq_model: str = constants.DEFAULT_GROQ_MODEL
     max_correction_attempts: int = constants.MAX_CORRECTION_ATTEMPTS
+    max_content_retries: int = constants.MAX_CONTENT_RETRIES
     max_transport_retries: int = constants.MAX_TRANSPORT_RETRIES
     request_timeout_seconds: float = constants.REQUEST_TIMEOUT_SECONDS
     retry_base_delay_seconds: float = constants.RETRY_BASE_DELAY_SECONDS
@@ -96,6 +97,9 @@ def load_settings() -> Settings:
         groq_model=_value("GROQ_MODEL", constants.DEFAULT_GROQ_MODEL).strip(),
         max_correction_attempts=max(
             0, _get_int("MAX_CORRECTION_ATTEMPTS", constants.MAX_CORRECTION_ATTEMPTS)
+        ),
+        max_content_retries=max(
+            0, _get_int("MAX_CONTENT_RETRIES", constants.MAX_CONTENT_RETRIES)
         ),
         max_transport_retries=max(
             0, _get_int("MAX_TRANSPORT_RETRIES", constants.MAX_TRANSPORT_RETRIES)

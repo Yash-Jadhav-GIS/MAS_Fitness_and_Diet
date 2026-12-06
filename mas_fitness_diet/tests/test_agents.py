@@ -131,3 +131,55 @@ def test_missing_key_raises_configuration_error():
     profile, metrics, _, _ = _context()
     with pytest.raises(ConfigurationError):
         run_profile_analysis(service, profile, metrics)
+
+
+def test_schema_mismatch_is_retried_with_stricter_prompt():
+    responses = [{"goal_summary": "Only one field"}, default_payload(AGENT_KEYS[0])]
+
+    def responder(agent, _):
+        return responses.pop(0) if agent == AGENT_KEYS[0] else default_payload(agent)
+
+    service, calls = make_llm(responder, max_content_retries=2)
+    profile, metrics, _, _ = _context()
+    result = run_profile_analysis(service, profile, metrics)
+
+    assert result.goal_summary == "Weight maintenance"
+    profile_calls = [call for call in calls.calls if call["agent"] == AGENT_KEYS[0]]
+    assert len(profile_calls) == 2
+    assert "FAILED STRUCTURE VALIDATION" in profile_calls[1]["user"]
+
+
+def test_numeric_field_with_units_is_retried():
+    bad = nutrition_payload()
+    bad["daily_targets"]["calories"] = "1900 kcal"
+    responses = [bad, nutrition_payload()]
+
+    def responder(agent, _):
+        return responses.pop(0) if agent == AGENT_KEYS[1] else default_payload(agent)
+
+    service, calls = make_llm(responder, max_content_retries=2)
+    profile, metrics, analysis, safety = _context()
+    plan = run_nutrition_generation(
+        service,
+        profile,
+        metrics,
+        analysis,
+        safety,
+        build_safety_guidance(safety, profile),
+    )
+    assert plan.daily_targets.calories == 1900
+    nutrition_calls = [call for call in calls.calls if call["agent"] == AGENT_KEYS[1]]
+    assert len(nutrition_calls) == 2
+    assert "plain JSON numbers" in nutrition_calls[1]["user"]
+
+
+def test_content_retries_are_bounded():
+    service, calls = make_llm(
+        lambda agent, _: {"goal_summary": "Only one field"}
+        if agent == AGENT_KEYS[0]
+        else default_payload(agent),
+        max_content_retries=0,
+    )
+    profile, metrics, _, _ = _context()
+    with pytest.raises(StructuredOutputError):
+        run_profile_analysis(service, profile, metrics)
