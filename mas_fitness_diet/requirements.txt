@@ -1,7 +1,24 @@
-streamlit>=1.40
-langgraph>=0.2.0
-groq>=0.15.0
-pydantic>=2.7
-python-dotenv>=1.0
-reportlab>=4.2
-pytest>=8.0
+# MAS Fitness & Diet Planner dependencies.
+# Versions below are the ones installed and tested in the project venv.
+# Transitive packages (langgraph-checkpoint, langgraph-prebuilt, pandas,
+# httpx, tenacity, etc.) are resolved automatically by pip.
+
+# Frontend
+streamlit>=1.68.0
+
+# Agent orchestration (langchain-core is the shared runtime for LangGraph)
+langgraph>=1.2.25
+langchain-core>=1.9.1
+
+# LLM provider
+groq>=1.7.0
+
+# Data contracts and configuration
+pydantic>=2.14.4
+python-dotenv>=1.2.4
+
+# In-memory PDF generation
+reportlab>=5.1.3
+
+# Testing
+pytest>=9.2.0
