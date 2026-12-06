@@ -1,0 +1,85 @@
+"""LangGraph workflow assembly (HLD Part II, section 31)."""
+
+from __future__ import annotations
+
+from functools import partial
+from typing import Any
+
+from langgraph.graph import END, START, StateGraph
+
+from graph import nodes
+from graph.edges import route_after_safety, route_after_validation
+from graph.state import FitnessDietState
+from services.llm_service import LLMService
+
+
+def build_workflow(llm_service: LLMService | None = None):
+    """Compile a fresh workflow; an LLM service can be injected for tests."""
+
+    llm = llm_service or LLMService()
+    builder = StateGraph(FitnessDietState)
+
+    builder.add_node("calculations", nodes.calculations_node)
+    builder.add_node(
+        "profile_analysis",
+        partial(nodes.profile_analysis_node, llm_service=llm),
+    )
+    builder.add_node("safety_assessment", nodes.safety_assessment_node)
+    builder.add_node(
+        "nutrition_agent",
+        partial(nodes.nutrition_node, llm_service=llm),
+    )
+    builder.add_node(
+        "fitness_agent",
+        partial(nodes.fitness_node, llm_service=llm),
+    )
+    builder.add_node("aggregator", nodes.aggregator_node)
+    builder.add_node(
+        "validation",
+        partial(nodes.validation_node, llm_service=llm),
+    )
+    builder.add_node(
+        "correction",
+        partial(nodes.correction_node, llm_service=llm),
+    )
+    builder.add_node("pdf_generator", nodes.pdf_generator_node)
+    builder.add_node("safety_stop", nodes.safety_stop_node)
+    builder.add_node("validation_failed", nodes.validation_failed_node)
+
+    builder.add_edge(START, "calculations")
+    builder.add_edge("calculations", "profile_analysis")
+    builder.add_edge("profile_analysis", "safety_assessment")
+    builder.add_conditional_edges(
+        "safety_assessment",
+        route_after_safety,
+        {
+            "nutrition_agent": "nutrition_agent",
+            "fitness_agent": "fitness_agent",
+            "safety_stop": "safety_stop",
+        },
+    )
+    # Both generation branches converge; unused branches are simply not scheduled.
+    builder.add_edge(["nutrition_agent", "fitness_agent"], "aggregator")
+    builder.add_edge("aggregator", "validation")
+    builder.add_conditional_edges(
+        "validation",
+        route_after_validation,
+        {
+            "correction": "correction",
+            "pdf_generator": "pdf_generator",
+            "validation_failed": "validation_failed",
+        },
+    )
+    builder.add_edge("correction", "validation")
+
+    builder.add_edge("pdf_generator", END)
+    builder.add_edge("safety_stop", END)
+    builder.add_edge("validation_failed", END)
+
+    return builder.compile()
+
+
+def run_workflow(initial_state: dict[str, Any], llm_service: LLMService | None = None):
+    """Convenience wrapper used by the application controller."""
+
+    return build_workflow(llm_service).invoke(initial_state)

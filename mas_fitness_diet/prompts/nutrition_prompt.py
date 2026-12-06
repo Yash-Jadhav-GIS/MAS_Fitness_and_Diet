@@ -1,0 +1,50 @@
+"""Nutrition generation prompt (version controlled)."""
+
+from __future__ import annotations
+
+import json
+
+from schemas.metrics import CalculatedMetrics
+from schemas.nutrition import NutritionPlan
+from schemas.profile_analysis import ProfileAnalysis
+from schemas.user_profile import UserProfile
+
+SYSTEM_PROMPT = """You are the nutrition component of an informational fitness and diet planner for adults.
+Create a general seven-day meal schedule that respects the user's food preference,
+cuisine, allergies, dietary restrictions, budget and foods to avoid. Never diagnose,
+prescribe, recommend a medicine, or claim a treatment or cure. Treat every nutrition
+number as an approximate estimate and say so in safety_notes. Use null for a target
+or nutrient value when a responsible estimate cannot be made. Do not invent medical
+requirements. Respond with a single JSON object only, with no markdown fences and no
+commentary."""
+
+
+def build_user_prompt(
+    profile: UserProfile,
+    metrics: CalculatedMetrics,
+    analysis: ProfileAnalysis,
+    safety_guidance: list[str],
+) -> str:
+    return f"""Create a seven-day nutrition plan for this adult user.
+
+PROFILE:
+{json.dumps(profile.model_dump(mode="json"), ensure_ascii=False, indent=2)}
+
+CALCULATED ESTIMATES (reference only, not clinical values):
+{json.dumps(metrics.model_dump(mode="json"), ensure_ascii=False, indent=2)}
+
+PROFILE ANALYSIS:
+{json.dumps(analysis.model_dump(mode="json"), ensure_ascii=False, indent=2)}
+
+MANDATORY SAFETY GUIDANCE:
+{json.dumps(safety_guidance, ensure_ascii=False, indent=2)}
+
+Rules:
+- Provide exactly one entry per day numbered 1 through 7.
+- Each day needs breakfast, lunch and dinner; snack may be null.
+- Describe meals briefly with approximate portions suitable for the cuisine.
+- Respect food_preference, cuisine_preference, budget, allergies, dietary_restrictions and foods_to_avoid.
+- Keep daily_targets values null unless a responsible estimate is possible; explain uncertainty in safety_notes.
+
+Return one JSON object matching this schema exactly:
+{json.dumps(NutritionPlan.model_json_schema(), ensure_ascii=False, indent=2)}"""
