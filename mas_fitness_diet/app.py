@@ -181,6 +181,11 @@ if submitted:
 
     try:
         response = generate_user_report(profile_data, on_step=on_step)
+    except TypeError as exc:
+        if "on_step" not in str(exc):
+            raise
+        # A stale cached controller (older deployment) has no progress support.
+        response = generate_user_report(profile_data)
     finally:
         progress.empty()
 
