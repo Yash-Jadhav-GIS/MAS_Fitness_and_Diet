@@ -5,10 +5,22 @@ from __future__ import annotations
 import json
 
 from config.constants import WORKOUT_DURATION_MINUTES
+from prompts import profile_subset
 from schemas.fitness import FitnessPlan
 from schemas.metrics import CalculatedMetrics
 from schemas.profile_analysis import ProfileAnalysis
 from schemas.user_profile import UserProfile
+
+# Only workout-relevant fields; dietary and identity data are not sent here.
+FITNESS_FIELDS = (
+    "fitness_goal",
+    "activity_level",
+    "workout_preference",
+    "experience_level",
+    "workout_days",
+    "workout_duration",
+    "physical_limitations",
+)
 
 SYSTEM_PROMPT = """You are the workout component of an informational fitness planner for adults.
 Create a general weekly training schedule matched to the user's goal, experience,
@@ -25,13 +37,12 @@ def build_user_prompt(
     analysis: ProfileAnalysis,
     safety_guidance: list[str],
 ) -> str:
-    duration = WORKOUT_DURATION_MINUTES.get(
-        getattr(profile.workout_duration, "value", profile.workout_duration), 45
-    )
+    relevant = profile_subset(profile, FITNESS_FIELDS)
+    duration = WORKOUT_DURATION_MINUTES.get(relevant["workout_duration"], 45)
     return f"""Create a weekly workout plan for this adult user.
 
-PROFILE:
-{json.dumps(profile.model_dump(mode="json"), ensure_ascii=False, indent=2)}
+RELEVANT PROFILE FIELDS:
+{json.dumps(relevant, ensure_ascii=False, indent=2)}
 
 CALCULATED ESTIMATES (reference only, not clinical values):
 {json.dumps(metrics.model_dump(mode="json"), ensure_ascii=False, indent=2)}
@@ -43,10 +54,10 @@ MANDATORY SAFETY GUIDANCE:
 {json.dumps(safety_guidance, ensure_ascii=False, indent=2)}
 
 Rules:
-- The user trains {profile.workout_days} day(s) per week for about {duration} minutes per session.
-- Include at most {profile.workout_days} training days; the remaining days must be rest days.
-- Training environment: {getattr(profile.workout_preference, 'value', profile.workout_preference)}.
-- Experience level: {getattr(profile.experience_level, 'value', profile.experience_level)}.
+- The user trains {relevant["workout_days"]} day(s) per week for about {duration} minutes per session.
+- Include at most {relevant["workout_days"]} training days; the remaining days must be rest days.
+- Training environment: {relevant["workout_preference"]}.
+- Experience level: {relevant["experience_level"]}.
 - Number weekly entries 1 through 7 without duplicate day numbers.
 - Use is_rest_day=true with an empty exercises list for recovery days.
 - Provide sensible sets, reps and rest_seconds for each exercise.

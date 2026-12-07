@@ -160,11 +160,34 @@ if submitted:
         "foods_to_avoid": _split_list(foods_to_avoid),
     }
 
-    with st.spinner("Analyzing your profile and building your plan. This can take a minute…"):
-        response = generate_user_report(profile_data)
+    step_labels = {
+        "calculations": "Calculating metrics",
+        "profile_analysis": "Analyzing your profile",
+        "safety_assessment": "Checking safety rules",
+        "nutrition_agent": "Building your meal plan",
+        "fitness_agent": "Building your workout plan",
+        "aggregator": "Combining your plan",
+        "validation": "Validating your plan",
+        "correction": "Improving your plan",
+        "pdf_generator": "Rendering your PDF",
+    }
+    progress = st.progress(0, text="Preparing…")
+    completed_steps: list[str] = []
+
+    def on_step(node: str) -> None:
+        completed_steps.append(node)
+        percent = min(95, 10 + int(85 * len(completed_steps) / len(step_labels)))
+        progress.progress(percent, text=step_labels.get(node, node) + "…")
+
+    try:
+        response = generate_user_report(profile_data, on_step=on_step)
+    finally:
+        progress.empty()
 
     if response.success and response.pdf_bytes:
         st.success(response.message)
+        if response.summary:
+            st.info(response.summary)
         file_name = "".join(
             ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in full_name
         ).strip("_") or "User"

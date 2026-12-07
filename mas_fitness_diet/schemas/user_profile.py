@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from config.constants import (
     MAX_AGE,
@@ -153,3 +153,24 @@ class UserProfile(BaseModel):
             if text:
                 cleaned.append(text)
         return cleaned
+
+    @model_validator(mode="after")
+    def check_goal_target_consistency(self) -> "UserProfile":
+        """Reject obviously contradictory goal/target combinations."""
+
+        if self.target_weight_kg is not None:
+            if (
+                self.fitness_goal == FitnessGoal.weight_loss
+                and self.target_weight_kg >= self.weight_kg
+            ):
+                raise ValueError(
+                    "target weight must be lower than current weight for a weight loss goal"
+                )
+            if (
+                self.fitness_goal == FitnessGoal.weight_gain
+                and self.target_weight_kg <= self.weight_kg
+            ):
+                raise ValueError(
+                    "target weight must be higher than current weight for a weight gain goal"
+                )
+        return self

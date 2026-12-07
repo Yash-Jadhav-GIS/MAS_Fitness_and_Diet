@@ -14,3 +14,10 @@ def test_app_renders_without_secrets():
     assert not at.exception, at.exception
     assert at.title[0].value == "MAS Fitness & Diet Planner"
     assert len(at.form) == 1
+
+    # Submitting the form must complete without an uncaught UI exception.
+    # With no key configured, the app shows a friendly setup error.
+    if at.button:
+        at.button[0].click()
+        at.run()
+    assert not at.exception, at.exception

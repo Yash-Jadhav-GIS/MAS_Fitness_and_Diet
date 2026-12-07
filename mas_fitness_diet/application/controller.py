@@ -8,6 +8,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ValidationError
 
 from graph.workflow import run_workflow
+from schemas.report import ReportData
 from schemas.user_profile import UserProfile
 from services.calculations import calculate_metrics
 from services.llm_service import LLMService
@@ -49,6 +50,7 @@ class ReportResponse(BaseModel):
     pdf_bytes: bytes | None = None
     error_code: str | None = None
     request_id: str | None = None
+    summary: str | None = None
 
 
 def _validate_input(profile_data: Any) -> UserProfile:
@@ -66,7 +68,9 @@ def _validate_input(profile_data: Any) -> UserProfile:
 
 
 def generate_user_report(
-    profile_data: Any, llm_service: LLMService | None = None
+    profile_data: Any,
+    llm_service: LLMService | None = None,
+    on_step=None,
 ) -> ReportResponse:
     """Validate, orchestrate and return an in-memory PDF or a safe error."""
 
@@ -83,18 +87,37 @@ def generate_user_report(
             "retry_count": 0,
             "workflow_status": "initialized",
         }
-        result = run_workflow(state, llm_service=llm_service)
+        result = run_workflow(state, llm_service=llm_service, on_step=on_step)
         status = result.get("workflow_status")
 
         if status == "success":
             pdf_bytes = result.get("pdf_bytes") or b""
             if not pdf_bytes:
                 raise ReportGenerationError("PDF bytes were missing")
+
+            summary: str | None = None
+            report_state = result.get("report_data")
+            if report_state:
+                report = ReportData.model_validate(report_state)
+                parts = [f"Goal: {report.fitness_goal}"]
+                if report.metrics.get("bmi") is not None:
+                    parts.append(
+                        f"BMI: {report.metrics['bmi']} ({report.metrics.get('bmi_category', '—')})"
+                    )
+                if report.nutrition is not None:
+                    parts.append("7-day meal plan")
+                if report.fitness is not None:
+                    parts.append("weekly workout plan")
+                if report.is_partial:
+                    parts.append("partial plan — some sections were not generated")
+                summary = " · ".join(parts)
+
             return ReportResponse(
                 success=True,
                 message="Your personalized plan is ready to download.",
                 pdf_bytes=pdf_bytes,
                 request_id=request_id,
+                summary=summary,
             )
 
         if status == "safety_stop":
@@ -133,10 +156,11 @@ def generate_user_report(
             error_code=getattr(exc, "error_code", "INTERNAL_ERROR"),
             request_id=request_id,
         )
-    except Exception:
-        # No stack traces, prompts, profile data or secrets reach the UI.
-        logger.exception(
-            "report_request_unexpected_error error_code=INTERNAL_ERROR",
+    except Exception as exc:
+        # No stack traces, prompts, profile data or secrets reach the UI or logs.
+        logger.error(
+            "report_request_unexpected_error error_code=INTERNAL_ERROR exception=%s",
+            type(exc).__name__,
             extra={"request_id": request_id},
         )
         return ReportResponse(

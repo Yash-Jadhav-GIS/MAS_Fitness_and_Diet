@@ -34,6 +34,17 @@ def test_underage_passes_schema_but_is_rejected_by_controller():
     assert UserProfile.model_validate(valid_profile_data(age=17)).age == 17
 
 
+def test_contradictory_goal_and_target_rejected():
+    with pytest.raises(ValidationError):
+        UserProfile.model_validate(
+            valid_profile_data(fitness_goal="weight_loss", target_weight_kg=70)
+        )
+    with pytest.raises(ValidationError):
+        UserProfile.model_validate(
+            valid_profile_data(fitness_goal="weight_gain", target_weight_kg=60)
+        )
+
+
 def test_invalid_enum_rejected():
     with pytest.raises(ValidationError):
         UserProfile.model_validate(valid_profile_data(gender="unknown"))

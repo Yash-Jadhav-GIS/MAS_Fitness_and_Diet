@@ -58,8 +58,10 @@ def build_workflow(llm_service: LLMService | None = None):
             "safety_stop": "safety_stop",
         },
     )
-    # Both generation branches converge; unused branches are simply not scheduled.
-    builder.add_edge(["nutrition_agent", "fitness_agent"], "aggregator")
+    # Each branch leads to the aggregator. A list of predecessors would act as
+    # a barrier and deadlock when safety permits only one branch.
+    builder.add_edge("nutrition_agent", "aggregator")
+    builder.add_edge("fitness_agent", "aggregator")
     builder.add_edge("aggregator", "validation")
     builder.add_conditional_edges(
         "validation",
@@ -79,7 +81,26 @@ def build_workflow(llm_service: LLMService | None = None):
     return builder.compile()
 
 
-def run_workflow(initial_state: dict[str, Any], llm_service: LLMService | None = None):
-    """Convenience wrapper used by the application controller."""
+def run_workflow(
+    initial_state: dict[str, Any],
+    llm_service: LLMService | None = None,
+    on_step=None,
+):
+    """Run the graph, optionally reporting each executed node for progress UI.
 
-    return build_workflow(llm_service).invoke(initial_state)
+    Without ``on_step`` this is a plain ``invoke`` (used by tests). With a
+    callback the graph is streamed and partial updates are accumulated into the
+    same final-state shape.
+    """
+
+    graph = build_workflow(llm_service)
+    if on_step is None:
+        return graph.invoke(initial_state)
+
+    result: dict[str, Any] = dict(initial_state)
+    for step in graph.stream(initial_state, stream_mode="updates"):
+        for node_name, update in step.items():
+            result.update(update)
+            if on_step:
+                on_step(node_name)
+    return result

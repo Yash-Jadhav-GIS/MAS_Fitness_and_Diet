@@ -4,9 +4,35 @@ from __future__ import annotations
 
 import json
 
+from prompts import profile_subset
 from schemas.metrics import CalculatedMetrics
 from schemas.profile_analysis import ProfileAnalysis
 from schemas.user_profile import UserProfile
+
+# Identity fields are not needed to analyse goals and constraints.
+PROFILE_FIELDS = (
+    "age",
+    "gender",
+    "height_cm",
+    "weight_kg",
+    "medical_conditions",
+    "allergies",
+    "medications",
+    "physical_limitations",
+    "dietary_restrictions",
+    "fitness_goal",
+    "target_weight_kg",
+    "activity_level",
+    "workout_preference",
+    "experience_level",
+    "workout_days",
+    "workout_duration",
+    "food_preference",
+    "cuisine_preference",
+    "meals_per_day",
+    "budget",
+    "foods_to_avoid",
+)
 
 SYSTEM_PROMPT = """You are the profile-analysis component of a fitness and diet planner for adults.
 Summarize the user's profile and identify stated dietary and physical constraints.
@@ -21,8 +47,8 @@ markdown fences and no commentary."""
 def build_user_prompt(profile: UserProfile, metrics: CalculatedMetrics) -> str:
     return f"""Analyze this adult user profile.
 
-PROFILE:
-{json.dumps(profile.model_dump(mode="json"), ensure_ascii=False, indent=2)}
+RELEVANT PROFILE FIELDS:
+{json.dumps(profile_subset(profile, PROFILE_FIELDS), ensure_ascii=False, indent=2)}
 
 CALCULATED ESTIMATES (do not recompute or correct these):
 {json.dumps(metrics.model_dump(mode="json"), ensure_ascii=False, indent=2)}

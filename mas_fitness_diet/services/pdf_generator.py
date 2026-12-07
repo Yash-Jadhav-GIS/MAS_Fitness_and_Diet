@@ -195,7 +195,18 @@ def generate_pdf(report: ReportData) -> BytesIO:
         )
 
         story: list[Any] = []
-        story.append(_paragraph("MAS Fitness & Diet Plan", styles["title"]))
+        title = "MAS Fitness & Diet Plan"
+        if report.is_partial:
+            title += " (Partial plan)"
+        story.append(_paragraph(title, styles["title"]))
+        if report.is_partial:
+            story.append(
+                _paragraph(
+                    "Some sections could not be generated safely for this profile. "
+                    "This is not a complete plan.",
+                    styles["note"],
+                )
+            )
         story.append(
             _paragraph(
                 f"Generated {report.generated_at} · Request {report.request_id}",
@@ -211,8 +222,13 @@ def generate_pdf(report: ReportData) -> BytesIO:
         ]
         metrics = report.metrics
         detail_rows = [
+            (label, value) for label, value in report.profile_details.items()
+        ] + [
             ("BMI", f"{metrics.get('bmi', 'not estimated')} ({metrics.get('bmi_category', '—')})"),
             ("Estimated BMR / TDEE", f"{metrics.get('bmr_kcal', '—')} / {metrics.get('tdee_kcal', '—')} kcal"),
+            ("Activity factor", metrics.get("activity_factor", "—")),
+            ("Weight difference", f"{metrics.get('weight_difference_kg', '—')} kg" if metrics.get("weight_difference_kg") is not None else "Not specified"),
+            ("Goal label", metrics.get("goal_label", "—")),
             ("Profile summary", report.profile_summary),
             ("General recommendations", "; ".join(report.general_recommendations) or "—"),
             ("Safety notes", "; ".join(report.safety_notes) or "No specific restrictions reported."),

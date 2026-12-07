@@ -79,6 +79,37 @@ it and the check that verifies it. Source of truth: `gym-context/HLD.md`
 | Age rule location | Schema accepts ages 1–120; `validate_eligibility()` raises `EligibilityError` in the controller so underage requests get their dedicated rejection before any LLM call (HLD §22; §21.3's intent is preserved at the application boundary) |
 | Cloud dependencies | Root `requirements.txt` includes `-r mas_fitness_diet/requirements.txt` so Streamlit Cloud finds them either way |
 
+## Remaining or intentionally partial items
+
+These are the only HLD items not implemented literally. Each is either a
+documented design choice or a non-blocking differences; none affects the
+acceptance criteria.
+
+| HLD reference | Status | Detail |
+|---|---|---|
+| §7.2 `safety_router` node | Implemented as an **edge**, not a node | `graph/edges.py::route_after_safety` performs the same routing; no separate graph node was needed |
+| §9 Page 1 "User profile" | Implemented | Full profile table added to page 1 in `services/pdf_generator.py` via `ReportData.profile_details` |
+| §7.3 "Do not label a partial result complete" | Implemented | `ReportData.is_partial` and a "Partial plan" PDF title/note when one generation branch was skipped |
+| §11 "Send only information necessary" | Implemented | `prompts/profile_subset()` projects minimal fields for nutrition and fitness agents; profile analysis still needs the full profile |
+| §21.3 contradictory combinations | Implemented | `UserProfile.check_goal_target_consistency()` rejects weight-loss targets above current weight and weight-gain targets below it |
+| §35 "Brief report summary" | Implemented | `ReportResponse.summary` shown in the UI after success |
+| §12 "Provide workflow progress" / §4.1 | Implemented | `run_workflow(on_step=...)` streams node updates; `app.py` renders a staged progress bar |
+| §10 "Do not expose stack traces in logs" | Implemented | Unexpected errors log only `exception=<type>`, never a traceback |
+| §31.2 aggregation after one permitted branch | Implemented | Separate edges from each generation node to `aggregator` (no barrier deadlock); covered by a single-branch test |
+| §11 profile-analysis prompt privacy | Implemented | `prompts/profile_subset()` also used by profile analysis; identity fields stay local |
+| §9 "Relevant calculated metrics" | Implemented | PDF page 1 includes BMI, BMR/TDEE, activity factor, weight difference and goal label |
+| §6.4 / §30.5 session duration | Implemented | Validation rejects generated sessions deviating more than 15 min from the selected duration |
+| §29 / §30 allergen matching | Improved | Whole-term matching now handles plurals and ignores `...-free` phrases |
+| §36 "Validate required settings at startup" | Intentional deviation | Validated lazily so the UI can render (and show a setup warning) without a key |
+| §25 native structured outputs | Intentional deviation | JSON mode + Pydantic validation + bounded content retries; chosen in §42 and proven by tests |
+| §7.4 / §31.3 retry budgets | Deliberate layering | Per-call content retries (≤2) handle malformed responses; graph correction attempts (≤2) handle semantic findings — both bounded, but worst-case calls can compound |
+| §14 failure tests | Implemented | Groq unavailable, rate-limit retry, malformed JSON, schema mismatch, validation failure, PDF exception, form submission |
+| §12 60–120 s benchmark | Not run | Stated as a target, not a requirement; no automated benchmark exists |
+| §30 macro/calorie internal consistency | Partial | Plausible calorie bounds are checked; macro-to-calorie arithmetic consistency is not enforced |
+| §30.6 cross-component consistency | Partial | Fixed contradiction-phrase list only; no deep semantic goal-support check beyond the validation agent |
+| §21.3 missing vs explicitly negative data | Partial | Blank optional fields and explicit "none" are both stored as empty values; no tri-state tracking |
+| §14 explicit parallel-concurrency assertion | Partial | Both branches are verified to execute, but no timing/concurrency assertion exists |
+
 ## Notes
 
 - **Keys:** the tracked `.env` is empty. `mas_fitness_diet/.env.example` and

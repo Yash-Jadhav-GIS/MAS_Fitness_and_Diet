@@ -52,9 +52,17 @@ LIMITATION_EXERCISES = {
 
 
 def _contains(text: str, term: str) -> bool:
-    if not term or not term.strip():
+    """Case-insensitive whole-term match, including simple plurals.
+
+    A conservative match is intentional for allergen/restriction terms: it is
+    safer to flag a phrase for correction than to let a restricted food pass.
+    """
+
+    cleaned = term.strip()
+    if not cleaned:
         return False
-    return re.search(rf"\b{re.escape(term.strip())}\b", text, re.IGNORECASE) is not None
+    pattern = rf"(?<![a-z0-9]){re.escape(cleaned)}(?:s|es)?(?![a-z0-9])(?!-free)"
+    return re.search(pattern, text, re.IGNORECASE) is not None
 
 
 def _nutrition_text(plan: NutritionPlan) -> str:
@@ -171,12 +179,23 @@ def _validate_fitness(
         errors.append("weekly_schedule_not_seven_days")
         failed.append("fitness_structure")
 
+    from config.constants import WORKOUT_DURATION_MINUTES
+
     training_days = [entry for entry in entries if not entry.is_rest_day]
     if len(training_days) > profile.workout_days:
         errors.append("too_many_training_days")
         failed.append("fitness_availability")
 
+    duration = getattr(profile.workout_duration, "value", profile.workout_duration)
+    expected_minutes = WORKOUT_DURATION_MINUTES.get(duration)
     for entry in training_days:
+        if (
+            expected_minutes is not None
+            and entry.duration_minutes is not None
+            and abs(entry.duration_minutes - expected_minutes) > 15
+        ):
+            errors.append(f"session_duration_mismatch_day_{entry.day}")
+            failed.append("fitness_duration")
         if not entry.exercises:
             errors.append(f"no_exercises_day_{entry.day}")
             failed.append("fitness_completeness")
@@ -323,6 +342,7 @@ def split_feedback_by_agent(errors: Iterable[str]) -> tuple[list[str], list[str]
                 "too_many",
                 "no_exercises",
                 "implausible_duration",
+                "session_duration_mismatch",
                 "exercises_on_rest",
                 "unavailable_equipment",
                 "incompatible_exercise",

@@ -39,6 +39,19 @@ def test_report_builder_creates_report_data():
     assert report.nutrition is not None and report.fitness is not None
 
 
+def test_report_has_full_profile_details_and_partial_flag():
+    report = build_report_data(_state())
+    assert report.profile_details["Age"] == 30
+    assert report.profile_details["Allergies"] == "Not reported"
+    assert report.is_partial is False
+
+    state = _state()
+    state["fitness_plan"] = None
+    partial = build_report_data(state)
+    assert partial.is_partial is True
+    assert generate_pdf(partial).getvalue().startswith(b"%PDF")
+
+
 def test_pdf_bytes_are_non_empty_and_readable():
     report = build_report_data(_state())
     buffer = generate_pdf(report)

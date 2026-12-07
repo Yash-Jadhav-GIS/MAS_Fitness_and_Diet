@@ -22,4 +22,6 @@ class ReportData(BaseModel):
     fitness: FitnessPlan | None = None
     safety_notes: list[str] = Field(default_factory=list)
     general_recommendations: list[str] = Field(default_factory=list)
+    profile_details: dict[str, Any] = Field(default_factory=dict)
+    is_partial: bool = False
     disclaimer: str = DISCLAIMER

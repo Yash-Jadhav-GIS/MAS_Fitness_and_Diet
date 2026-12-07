@@ -173,6 +173,34 @@ def test_numeric_field_with_units_is_retried():
     assert "plain JSON numbers" in nutrition_calls[1]["user"]
 
 
+def test_prompts_send_only_relevant_profile_fields():
+    from prompts.fitness_prompt import build_user_prompt as build_fitness_prompt
+    from prompts.nutrition_prompt import build_user_prompt as build_nutrition_prompt
+    from prompts.profile_prompt import build_user_prompt as build_profile_prompt
+
+    profile = UserProfile.model_validate(
+        valid_profile_data(
+            full_name="SECRET_NAME", location="SECRET_LOCATION", allergies=["peanut"]
+        )
+    )
+    _, metrics, analysis, safety = _context()
+    guidance = build_safety_guidance(safety, profile)
+
+    nutrition_prompt = build_nutrition_prompt(profile, metrics, analysis, guidance)
+    assert "SECRET_NAME" not in nutrition_prompt
+    assert "SECRET_LOCATION" not in nutrition_prompt
+    assert "peanut" in nutrition_prompt  # required for allergy avoidance
+
+    fitness_prompt = build_fitness_prompt(profile, metrics, analysis, guidance)
+    assert "SECRET_NAME" not in fitness_prompt
+    assert "SECRET_LOCATION" not in fitness_prompt
+    assert "peanut" not in fitness_prompt  # dietary data is not needed here
+
+    profile_prompt = build_profile_prompt(profile, metrics)
+    assert "SECRET_NAME" not in profile_prompt
+    assert "SECRET_LOCATION" not in profile_prompt
+
+
 def test_content_retries_are_bounded():
     service, calls = make_llm(
         lambda agent, _: {"goal_summary": "Only one field"}

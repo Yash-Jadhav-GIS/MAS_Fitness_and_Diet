@@ -78,6 +78,38 @@ def build_report_data(state: dict[str, Any]) -> ReportData:
     if fitness is not None:
         recommendations.extend(fitness.recommendations)
 
+    def value(field: str):
+        raw = getattr(profile, field)
+        return getattr(raw, "value", raw)
+
+    def joined(field: str) -> str:
+        items = getattr(profile, field)
+        return ", ".join(items) if items else "Not reported"
+
+    profile_details: dict[str, Any] = {
+        "Age": profile.age,
+        "Gender": str(value("gender")).replace("_", " ").title(),
+        "Location": profile.location,
+        "Height (cm)": profile.height_cm,
+        "Current weight (kg)": profile.weight_kg,
+        "Target weight (kg)": value("target_weight_kg") or "Not specified",
+        "Activity level": str(value("activity_level")).replace("_", " ").title(),
+        "Workout preference": str(value("workout_preference")).title(),
+        "Experience level": str(value("experience_level")).title(),
+        "Available workout days": profile.workout_days,
+        "Session duration": value("workout_duration"),
+        "Food preference": str(value("food_preference")).replace("_", " ").title(),
+        "Cuisine preference": str(value("cuisine_preference")).title(),
+        "Meals per day": profile.meals_per_day,
+        "Budget": str(value("budget")).title(),
+        "Medical conditions": joined("medical_conditions"),
+        "Allergies": joined("allergies"),
+        "Medications": profile.medications or "Not reported",
+        "Physical limitations": joined("physical_limitations"),
+        "Dietary restrictions": joined("dietary_restrictions"),
+        "Foods to avoid": joined("foods_to_avoid"),
+    }
+
     return ReportData(
         request_id=str(state.get("request_id", "")),
         generated_at=datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -89,5 +121,7 @@ def build_report_data(state: dict[str, Any]) -> ReportData:
         fitness=fitness,
         safety_notes=list(dict.fromkeys(note for note in safety_notes if note)),
         general_recommendations=list(dict.fromkeys(recommendations)),
+        profile_details=profile_details,
+        is_partial=(nutrition is None) != (fitness is None),
         disclaimer=DISCLAIMER,
     )

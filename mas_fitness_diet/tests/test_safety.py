@@ -126,6 +126,56 @@ def test_validation_flags_unsupported_claims():
     assert any("unsupported_claim" in error for error in result.errors)
 
 
+def test_allergen_plural_is_detected():
+    profile = UserProfile.model_validate(valid_profile_data(allergies=["peanut"]))
+    nutrition, fitness = _validated_plans()
+    data = nutrition.model_dump(mode="json")
+    data["meals"][0]["breakfast"]["description"] = "Oats with peanuts"
+    nutrition = NutritionPlan.model_validate(data)
+    result = validate_outputs(profile, nutrition, fitness, assess_safety(profile))
+    assert any("restricted_food_included" in error for error in result.errors)
+
+
+def test_session_duration_must_match_selected_duration():
+    profile = UserProfile.model_validate(valid_profile_data(workout_duration="90_min"))
+    nutrition, fitness = _validated_plans()
+    result = validate_outputs(profile, nutrition, fitness, assess_safety(profile))
+    assert any(error.startswith("session_duration_mismatch") for error in result.errors)
+
+
+def test_home_workouts_reject_gym_only_equipment():
+    profile = UserProfile.model_validate(valid_profile_data(workout_preference="home"))
+    nutrition, fitness = _validated_plans()
+    data = fitness.model_dump(mode="json")
+    data["weekly_schedule"][0]["exercises"] = [
+        {"name": "Barbell bench press", "sets": 3, "reps": 8, "rest_seconds": 90}
+    ]
+    fitness = FitnessPlan.model_validate(data)
+    result = validate_outputs(profile, nutrition, fitness, assess_safety(profile))
+    assert any("unavailable_equipment" in error for error in result.errors)
+
+
+def test_physical_limitation_blocks_incompatible_exercise():
+    profile = UserProfile.model_validate(
+        valid_profile_data(physical_limitations=["knee injury"])
+    )
+    nutrition, fitness = _validated_plans()
+    data = fitness.model_dump(mode="json")
+    for entry in data["weekly_schedule"]:
+        if not entry["is_rest_day"]:
+            entry["exercises"] = [
+                {
+                    "name": "Jumping jacks",
+                    "sets": 2,
+                    "reps": 10,
+                    "rest_seconds": 60,
+                }
+            ]
+    fitness = FitnessPlan.model_validate(data)
+    result = validate_outputs(profile, nutrition, fitness, assess_safety(profile))
+    assert any("incompatible_exercise" in error for error in result.errors)
+
+
 def test_semantic_merge_keeps_deterministic_authority():
     from schemas.validation import ValidationResult
 
