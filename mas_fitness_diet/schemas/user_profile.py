@@ -113,9 +113,8 @@ class UserProfile(BaseModel):
     dietary_restrictions: list[str] = Field(default_factory=list)
 
     fitness_goal: FitnessGoal
-    target_weight_kg: float | None = Field(
-        default=None, gt=0, ge=MIN_WEIGHT_KG, le=MAX_WEIGHT_KG
-    )
+    # HLD §21.3: target weight only needs to be positive when supplied.
+    target_weight_kg: float | None = Field(default=None, gt=0, le=MAX_WEIGHT_KG)
     activity_level: ActivityLevel
     workout_preference: WorkoutPreference
     experience_level: ExperienceLevel

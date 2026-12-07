@@ -53,6 +53,15 @@ def test_invalid_enum_rejected():
 def test_target_must_be_positive_when_supplied():
     with pytest.raises(ValidationError):
         UserProfile.model_validate(valid_profile_data(target_weight_kg=-1))
+    with pytest.raises(ValidationError):
+        UserProfile.model_validate(valid_profile_data(target_weight_kg=0))
+
+
+def test_small_positive_target_weight_is_allowed():
+    # HLD §21.3 requires only positivity; the 20 kg floor applies to
+    # current weight, not to a user's target.
+    profile = UserProfile.model_validate(valid_profile_data(target_weight_kg=19.5))
+    assert profile.target_weight_kg == 19.5
 
 
 def test_text_lists_are_sanitized():

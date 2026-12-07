@@ -72,7 +72,7 @@ it and the check that verifies it. Source of truth: `gym-context/HLD.md`
 | Nutrition methodology | LLM drafts estimates; deterministic checks bound plausible targets; all estimates nullable and disclaimed |
 | Safety rule catalogue | Explicit keyword sets in `services/safety_service.py` and `services/validation_service.py` |
 | PDF branding | Reusable `ReportLab` styles in `templates/report_styles.py` |
-| Input numeric bounds | Constants in `config/constants.py` (height 50–250 cm, weight 20–400 kg, BMI categories, etc.) |
+| Input numeric bounds | Constants in `config/constants.py` (height 50–250 cm, current weight 20–400 kg, target weight positive ≤ 400 kg per §21.3, BMI categories, etc.) |
 | `WorkoutDuration` enum values | `30_min`, `45_min`, `60_min`, `90_min` (HLD required an enum but did not list values) |
 | Calculations order | Controller computes metrics before graph invocation (HLD §8 data flow); the graph also has a `calculations` node so it is self-contained |
 | Semantic validation | Optional and non-fatal; deterministic validator is authoritative |
