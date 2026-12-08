@@ -10,12 +10,19 @@ MAX_HEIGHT_CM = 250.0
 MIN_WEIGHT_KG = 20.0
 MAX_WEIGHT_KG = 400.0
 
-MIN_WORKOUT_DAYS = 1
+MIN_WORKOUT_DAYS = 3
 MAX_WORKOUT_DAYS = 7
 MIN_MEALS_PER_DAY = 3
 MAX_MEALS_PER_DAY = 6
 
 NUMBER_OF_PLAN_DAYS = 7
+NUMBER_OF_MEAL_OPTIONS = 10
+MEAL_KCAL_SPLIT = {
+    "breakfast": 25.0,
+    "lunch": 30.0,
+    "snacks": 15.0,
+    "dinner": 30.0,
+}
 
 # Mifflin-St Jeor activity multipliers. These are estimates, not measurements.
 ACTIVITY_FACTORS = {

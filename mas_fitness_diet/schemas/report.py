@@ -18,6 +18,7 @@ class ReportData(BaseModel):
     fitness_goal: str
     profile_summary: str
     metrics: dict[str, Any] = Field(default_factory=dict)
+    profile: dict[str, Any] = Field(default_factory=dict)
     nutrition: NutritionPlan | None = None
     fitness: FitnessPlan | None = None
     safety_notes: list[str] = Field(default_factory=list)

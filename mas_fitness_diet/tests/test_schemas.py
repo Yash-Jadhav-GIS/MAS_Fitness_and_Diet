@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from pydantic import ValidationError
 
 from conftest import valid_profile_data
-from schemas.fitness import FitnessPlan
+from schemas.fitness import Exercise, FitnessPlan
 from schemas.nutrition import NutritionPlan
 from schemas.user_profile import UserProfile
 
@@ -72,10 +74,16 @@ def test_text_lists_are_sanitized():
     assert "\x00" not in profile.full_name
 
 
-def test_nutrition_schema_requires_seven_unique_days():
+def test_nutrition_schema_requires_four_tables_of_ten_options():
     plan = nutrition_payload()
-    assert NutritionPlan.model_validate(plan).meals[6].day == 7
-    plan["meals"] = plan["meals"][:6]
+    validated = NutritionPlan.model_validate(plan)
+    assert len(validated.tables) == 4
+    assert len(validated.tables[0].options) == 10
+    plan["tables"][0]["options"] = plan["tables"][0]["options"][:9]
+    with pytest.raises(ValidationError):
+        NutritionPlan.model_validate(plan)
+    plan = nutrition_payload()
+    plan["tables"][0]["kcal_share_pct"] = 20.0
     with pytest.raises(ValidationError):
         NutritionPlan.model_validate(plan)
 
@@ -87,7 +95,133 @@ def test_fitness_schema_rejects_duplicate_days():
         FitnessPlan.model_validate(data)
 
 
+def test_exercise_units_are_consistent():
+    assert Exercise(name="Row", rep_range="6-8").unit == "reps"
+    with pytest.raises(ValidationError):
+        Exercise(name="Row", unit="reps")
+    with pytest.raises(ValidationError):
+        Exercise(name="Run", unit="duration", rep_range="10")
+
+
 def test_nullable_nutrition_estimates_allowed():
     data = nutrition_payload()
     data["daily_targets"] = {"calories": None, "protein_g": None}
     assert NutritionPlan.model_validate(data).daily_targets.calories is None
+
+
+def test_age_is_derived_from_dob():
+    today = date.today()
+    born = date(today.year - 30, 6, 1)
+    profile = UserProfile.model_validate(
+        valid_profile_data(date_of_birth=born, age=99)
+    )
+    assert profile.age == 30
+
+
+def test_underage_dob_still_passes_schema_for_controller_rule():
+    today = date.today()
+    born = date(today.year - 17, 6, 1)
+    assert UserProfile.model_validate(valid_profile_data(date_of_birth=born)).age == 17
+
+
+def test_canonical_city_and_measurements():
+    profile = UserProfile.model_validate(
+        valid_profile_data(
+            city={"name": "Nagpur", "latitude": 21.15, "longitude": 79.09, "country": "IN"},
+            body_measurements={"chest_cm": 90, "waist_cm": 80, "belly_cm": 85, "thigh_cm": 55},
+        )
+    )
+    assert profile.city.name == "Nagpur"
+    assert profile.body_measurements.waist_cm == 80
+    with pytest.raises(ValidationError):
+        UserProfile.model_validate(
+            valid_profile_data(city={"name": "Nagpur", "latitude": 999, "longitude": 0, "country": "IN"})
+        )
+
+
+def test_activity_types_deduplicated_and_validated():
+    profile = UserProfile.model_validate(
+        valid_profile_data(activity_types=["gym", "gym", "yoga"])
+    )
+    assert [item.value for item in profile.activity_types] == ["gym", "yoga"]
+    with pytest.raises(ValidationError):
+        UserProfile.model_validate(valid_profile_data(activity_types=["spaceflight"]))
+
+
+def test_goal_mode_and_weekly_day_minimum():
+    profile = UserProfile.model_validate(valid_profile_data(goal_mode="ai"))
+    assert profile.goal_mode.value == "ai"
+    with pytest.raises(ValidationError):
+        UserProfile.model_validate(valid_profile_data(workout_days=2))
+
+
+def test_dob_age_boundary_and_invalid_dob():
+    from datetime import timedelta
+
+    today = date.today()
+
+    def years_ago(years: int) -> date:
+        try:
+            return today.replace(year=today.year - years)
+        except ValueError:  # 29 February
+            return date(today.year - years, 3, 1)
+
+    assert (
+        UserProfile.model_validate(
+            valid_profile_data(date_of_birth=years_ago(18), age=1)
+        ).age
+        == 18
+    )
+    # Underage DOBs pass the schema and are rejected by the controller.
+    underage = UserProfile.model_validate(
+        valid_profile_data(date_of_birth=years_ago(17) + timedelta(days=1))
+    )
+    assert underage.age < 18
+    with pytest.raises(ValidationError):
+        UserProfile.model_validate(valid_profile_data(date_of_birth=date(2099, 1, 1)))
+
+
+def test_manual_goal_required_but_ai_mode_allows_a_missing_goal():
+    with pytest.raises(ValidationError):
+        UserProfile.model_validate(
+            valid_profile_data(goal_mode="manual", fitness_goal=None)
+        )
+    profile = UserProfile.model_validate(
+        valid_profile_data(goal_mode="ai", fitness_goal=None)
+    )
+    assert profile.goal_mode.value == "ai"
+    assert profile.fitness_goal is None
+
+
+def test_nutrition_schema_requires_unique_tables_and_full_split():
+    plan = nutrition_payload()
+    plan["tables"][1]["meal"] = "breakfast"
+    with pytest.raises(ValidationError):
+        NutritionPlan.model_validate(plan)
+
+    plan = nutrition_payload()
+    plan["tables"][3]["kcal_share_pct"] = 20.0  # sums to 90
+    with pytest.raises(ValidationError):
+        NutritionPlan.model_validate(plan)
+
+
+def test_activity_types_accept_a_single_string():
+    profile = UserProfile.model_validate(valid_profile_data(activity_types="yoga"))
+    assert [item.value for item in profile.activity_types] == ["yoga"]
+
+
+def test_timed_and_bodyweight_exercise_prescriptions():
+    timed = Exercise(name="Walk", unit="duration", duration_seconds=600, intensity="easy")
+    assert timed.duration_seconds == 600
+    with pytest.raises(ValidationError):
+        Exercise(name="Walk", unit="seconds")
+    bodyweight = Exercise(name="Push-up", unit="bodyweight", rep_range="10-15")
+    assert bodyweight.unit == "bodyweight"
+
+
+def test_hip_and_neck_measurements_are_accepted():
+    profile = UserProfile.model_validate(
+        valid_profile_data(body_measurements={"hip_cm": 100, "neck_cm": 38})
+    )
+    assert profile.body_measurements.hip_cm == 100
+    assert profile.body_measurements.neck_cm == 38

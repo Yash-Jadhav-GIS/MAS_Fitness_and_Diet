@@ -21,6 +21,8 @@ AGENT_KEYS = (
     "workout component",
     "semantic validation component",
 )
+# The goal-selection call happens in the controller, before the workflow runs.
+GOAL_AGENT_KEY = "goal selection component"
 
 
 def valid_profile_data(**overrides) -> dict:
@@ -66,36 +68,23 @@ def profile_payload() -> dict:
 
 
 def nutrition_payload(breakfast_extra: str = "") -> dict:
-    meals = []
-    for day in range(1, 8):
-        breakfast = "Vegetable oats bowl" + (f" with {breakfast_extra}" if breakfast_extra else "")
-        meals.append(
-            {
-                "day": day,
-                "breakfast": {
-                    "name": "Morning meal",
-                    "description": breakfast + " and fruit",
-                    "portions": "1 bowl",
-                },
-                "lunch": {
-                    "name": "Lunch bowl",
-                    "description": "Rice, lentils and steamed vegetables",
-                    "portions": "1 plate",
-                },
-                "snack": {
-                    "name": "Fruit snack",
-                    "description": "Seasonal fruit with nuts",
-                    "portions": "1 serving",
-                },
-                "dinner": {
-                    "name": "Evening meal",
-                    "description": "Vegetable curry with rice",
-                    "portions": "1 plate",
-                },
-            }
-        )
+    def options(base: str, count: int = 10) -> list[dict]:
+        result = []
+        for index in range(1, count + 1):
+            name = f"{base} option {index}"
+            if base == "Breakfast" and index == 1 and breakfast_extra:
+                name += f" with {breakfast_extra}"
+            result.append(
+                {
+                    "option": name,
+                    "food_items": f"1 bowl of {base.lower()} with fruit and nuts, approx. {index} items",
+                    "total_kcal": 450 if index <= 3 else 400,
+                }
+            )
+        return result
+
     return {
-        "strategy": "Balanced vegetarian nutrition",
+        "strategy": "Balanced vegetarian nutrition built around the daily calorie target",
         "daily_targets": {
             "calories": 1900,
             "protein_g": 70,
@@ -103,7 +92,12 @@ def nutrition_payload(breakfast_extra: str = "") -> dict:
             "fat_g": 55,
             "note": "Estimates only; needs vary between people.",
         },
-        "meals": meals,
+        "tables": [
+            {"meal": "breakfast", "kcal_share_pct": 25.0, "options": options("Breakfast")},
+            {"meal": "lunch", "kcal_share_pct": 30.0, "options": options("Lunch")},
+            {"meal": "snacks", "kcal_share_pct": 15.0, "options": options("Snacks")},
+            {"meal": "dinner", "kcal_share_pct": 30.0, "options": options("Dinner")},
+        ],
         "recommendations": ["Stay hydrated through the day."],
         "safety_notes": ["All nutrition values are approximate estimates."],
     }
@@ -113,8 +107,17 @@ def fitness_payload() -> dict:
     exercise = {
         "name": "Glute bridge",
         "sets": 2,
-        "reps": 12,
-        "rest_seconds": 60,
+        "rep_range": "10-12",
+        "unit": "reps",
+        "weight_range": "bodyweight",
+        "why": "Glute activation",
+    }
+    cardio = {
+        "name": "Brisk walking",
+        "sets": None,
+        "duration_seconds": 600,
+        "intensity": "moderate",
+        "unit": "duration",
     }
     schedule = []
     for day in range(1, 8):
@@ -122,9 +125,9 @@ def fitness_payload() -> dict:
         schedule.append(
             {
                 "day": day,
-                "focus": "Recovery" if rest else "Full body",
+                "focus": "Recovery" if rest else "Full body: chest, back, legs and core",
                 "is_rest_day": rest,
-                "exercises": [] if rest else [dict(exercise)],
+                "exercises": [] if rest else [dict(exercise), dict(cardio)],
                 "alternative_activities": [] if rest else ["Gentle walk"],
                 "duration_minutes": None if rest else 45,
             }
@@ -149,7 +152,13 @@ def validation_payload() -> dict:
     }
 
 
+def goal_payload(goal: str = "maintenance") -> dict:
+    return {"fitness_goal": goal, "rationale": "General goal from the supplied profile."}
+
+
 def default_payload(agent_key: str) -> dict:
+    if agent_key == GOAL_AGENT_KEY:
+        return goal_payload()
     if agent_key == AGENT_KEYS[0]:
         return profile_payload()
     if agent_key == AGENT_KEYS[1]:
@@ -167,7 +176,10 @@ class FakeCompletions:
     def create(self, **kwargs):
         system = kwargs["messages"][0]["content"]
         user = kwargs["messages"][1]["content"]
-        agent_key = next((key for key in AGENT_KEYS if key in system), "unknown")
+        if "choose one general fitness goal" in system:
+            agent_key = GOAL_AGENT_KEY
+        else:
+            agent_key = next((key for key in AGENT_KEYS if key in system), "unknown")
         self.calls.append({"agent": agent_key, "user": user, "kwargs": kwargs})
         payload = self.responder(agent_key, user)
         content = json.dumps(payload) if not isinstance(payload, str) else payload

@@ -1,22 +1,38 @@
-"""Workout plan output contract (HLD Part II, section 28)."""
+"""Workout plan output contract with unit-aware, varied prescriptions."""
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, field_validator
+from typing import Literal
 
-from config.constants import MAX_WORKOUT_DAYS
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from config.constants import NUMBER_OF_PLAN_DAYS
+
+PrescriptionUnit = Literal["reps", "seconds", "duration", "bodyweight"]
 
 
 class Exercise(BaseModel):
     name: str = Field(min_length=1)
-    sets: int = Field(ge=1, le=20)
-    reps: int = Field(ge=1, le=100)
-    rest_seconds: int = Field(ge=0, le=600)
+    sets: int | None = Field(default=None, ge=1, le=20)
+    rep_range: str | None = None
+    duration_seconds: int | None = Field(default=None, ge=0, le=3600)
+    intensity: str | None = None
+    weight_range: str | None = None
+    unit: PrescriptionUnit = "reps"
+    why: str | None = None
     notes: str | None = None
+
+    @model_validator(mode="after")
+    def prescription_matches_unit(self) -> "Exercise":
+        if self.unit == "reps" and not self.rep_range:
+            raise ValueError("reps-based exercises need a rep_range")
+        if self.unit in ("seconds", "duration") and self.duration_seconds is None:
+            raise ValueError("timed exercises need duration_seconds")
+        return self
 
 
 class WorkoutDay(BaseModel):
-    day: int = Field(ge=1, le=MAX_WORKOUT_DAYS)
+    day: int = Field(ge=1, le=NUMBER_OF_PLAN_DAYS)
     focus: str = Field(min_length=1)
     is_rest_day: bool = False
     exercises: list[Exercise] = Field(default_factory=list)
@@ -34,7 +50,7 @@ class WorkoutDay(BaseModel):
 class FitnessPlan(BaseModel):
     strategy: str = Field(min_length=1)
     weekly_schedule: list[WorkoutDay] = Field(
-        min_length=1, max_length=MAX_WORKOUT_DAYS
+        min_length=1, max_length=NUMBER_OF_PLAN_DAYS
     )
     warmup: list[str] = Field(default_factory=list)
     cooldown: list[str] = Field(default_factory=list)

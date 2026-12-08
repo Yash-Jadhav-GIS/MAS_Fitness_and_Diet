@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from agents.fitness_agent import run_fitness_generation
@@ -70,8 +71,14 @@ def _fitness(state: dict[str, Any]) -> FitnessPlan | None:
 
 def calculations_node(state: dict[str, Any]) -> dict[str, Any]:
     """Recompute deterministic metrics from the validated profile."""
-
-    metrics = calculate_metrics(_profile(state))
+    raw_date = state.get("generated_on")
+    generated_on = date.fromisoformat(raw_date) if raw_date else None
+    metrics = calculate_metrics(
+        _profile(state),
+        generated_on=generated_on,
+        reported_weight_kg=state.get("reported_weight_kg"),
+        previous_target_kcal=state.get("previous_target_kcal"),
+    )
     return {"calculated_metrics": metrics.model_dump(mode="json")}
 
 
@@ -168,8 +175,14 @@ def validation_node(
 
     profile = _profile(state)
     safety = _safety(state)
+    raw_date = state.get("generated_on")
+    generated_on = date.fromisoformat(raw_date) if raw_date else None
     deterministic = validate_outputs(
-        profile, _nutrition(state), _fitness(state), safety  # type: ignore[arg-type]
+        profile,
+        _nutrition(state),
+        _fitness(state),
+        safety,  # type: ignore[arg-type]
+        generated_on=generated_on,
     )
 
     semantic: ValidationResult | None = None
@@ -182,10 +195,25 @@ def validation_node(
             _fitness(state),  # type: ignore[arg-type]
             safety,
         )
-    except SEMANTIC_SKIPPABLE:
-        logger.info("semantic_validation_skipped")
+    except SEMANTIC_SKIPPABLE as exc:
+        logger.warning(
+            "STEP WARNING request_id=%s step=semantic_validation status=skipped "
+            "exception=%s",
+            state.get("request_id", "unknown"),
+            type(exc).__name__,
+        )
 
     result = merge_semantic_findings(deterministic, semantic)
+    logger.info(
+        "VALIDATION RESULT request_id=%s is_valid=%s retryable=%s "
+        "retry_count=%s deterministic_failed_checks=%s semantic_error_count=%s",
+        state.get("request_id", "unknown"),
+        result.is_valid,
+        result.retryable,
+        state.get("retry_count", 0),
+        ",".join(deterministic.failed_checks) or "none",
+        len(semantic.errors) if semantic else 0,
+    )
     return {"validation_result": result.model_dump(mode="json")}
 
 
@@ -259,7 +287,11 @@ def correction_node(
 
     candidate = {**state, **updated}
     updated["report_data"] = build_report_data(candidate).model_dump(mode="json")
-    logger.info("correction_attempt", extra={"attempt": updated["retry_count"]})
+    logger.info(
+        "CORRECTION ATTEMPT request_id=%s attempt=%s",
+        state.get("request_id", "unknown"),
+        updated["retry_count"],
+    )
     return updated
 
 

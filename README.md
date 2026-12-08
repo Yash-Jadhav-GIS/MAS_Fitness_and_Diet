@@ -61,6 +61,18 @@ pytest mas_fitness_diet/tests -q
 Unit tests mock Groq responses, so no API key or network access is needed.
 See `mas_fitness_diet/tests/README.md` if present for details.
 
+## Weekly plan PDF
+
+The customizable weekly-plan export uses ReportLab with the bundled
+`mas_fitness_diet/templates/fonts/DejaVuSans*.ttf` fonts. PDF layout and the
+palette are defined in `mas_fitness_diet/pdf_report.py`; edit its color
+constants near the top to change the accent, card, zebra, or meal-slot colours.
+The existing report PDF remains available through the report-generation
+workflow.
+
+Run `python pdf_report.py` from `mas_fitness_diet/` to render the preview
+fixture to `mas_fitness_diet/sample_plan.pdf`.
+
 ## Publish on Streamlit Cloud (final MVP step)
 
 1. Push this repository to GitHub. Confirm that `.env` is empty and that no

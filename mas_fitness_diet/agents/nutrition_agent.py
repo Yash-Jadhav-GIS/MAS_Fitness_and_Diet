@@ -28,7 +28,7 @@ def run_nutrition_generation(
     safety_guidance: list[str],
     correction_feedback: list[str] | None = None,
 ) -> NutritionPlan:
-    """Generate a schema-compliant seven-day meal plan."""
+    """Generate a schema-compliant four-table nutrition plan."""
 
     prompt = build_user_prompt(profile, metrics, analysis, safety_guidance)
     if correction_feedback:

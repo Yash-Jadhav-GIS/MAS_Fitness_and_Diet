@@ -7,13 +7,20 @@ never override a hard-constraint error from this module.
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Iterable
 
+from config.constants import MEAL_KCAL_SPLIT
 from schemas.fitness import FitnessPlan
 from schemas.nutrition import NutritionPlan
 from schemas.safety import SafetyAssessment
 from schemas.user_profile import FoodPreference, UserProfile
 from schemas.validation import ValidationResult
+from services.seasonal_foods import (
+    out_of_season_terms,
+    region_for_city,
+    season_for_date,
+)
 
 UNSUPPORTED_CLAIMS = (
     "cure",
@@ -69,13 +76,10 @@ def _nutrition_text(plan: NutritionPlan) -> str:
     parts = [plan.strategy, plan.daily_targets.note or ""]
     parts.extend(plan.recommendations)
     parts.extend(plan.safety_notes)
-    for day in plan.meals:
-        for meal in (day.breakfast, day.lunch, day.snack, day.dinner):
-            if meal is None:
-                continue
-            parts.extend([meal.name, meal.description, meal.portions])
-            if meal.estimated_nutrition and meal.estimated_nutrition.note:
-                parts.append(meal.estimated_nutrition.note)
+    for table in plan.tables:
+        parts.append(table.meal)
+        for option in table.options:
+            parts.extend([option.option, option.food_items, option.note or ""])
     return " \n ".join(parts)
 
 
@@ -86,9 +90,16 @@ def _fitness_text(plan: FitnessPlan) -> str:
         parts.append(entry.focus)
         parts.extend(entry.alternative_activities)
         for exercise in entry.exercises:
-            parts.append(exercise.name)
-            if exercise.notes:
-                parts.append(exercise.notes)
+            parts.extend(
+                [
+                    exercise.name,
+                    exercise.rep_range or "",
+                    exercise.weight_range or "",
+                    exercise.intensity or "",
+                    exercise.why or "",
+                    exercise.notes or "",
+                ]
+            )
     return " \n ".join(parts)
 
 
@@ -114,6 +125,7 @@ def _validate_nutrition(
     errors: list[str],
     warnings: list[str],
     failed: list[str],
+    generated_on: date | None = None,
 ) -> None:
     if plan is None:
         if safety.allow_nutrition_generation:
@@ -121,9 +133,16 @@ def _validate_nutrition(
             failed.append("nutrition_structure")
         return
 
-    if len(plan.meals) != 7:
-        errors.append("meal_plan_not_seven_days")
+    if len(plan.tables) != 4:
+        errors.append("meal_tables_not_four")
         failed.append("nutrition_structure")
+    for table in plan.tables:
+        if len(table.options) != 10:
+            errors.append(f"meal_table_{table.meal}_not_ten_options")
+            failed.append("nutrition_structure")
+        if abs(table.kcal_share_pct - MEAL_KCAL_SPLIT[table.meal]) > 0.01:
+            errors.append(f"kcal_share_mismatch_{table.meal}")
+            failed.append("nutrition_split")
 
     text = _nutrition_text(plan)
     for term in _forbidden_food_terms(profile):
@@ -149,14 +168,17 @@ def _validate_nutrition(
     if plan.daily_targets.calories is None:
         warnings.append("no_calorie_target_estimate")
 
-    for day in plan.meals:
-        for meal_name, meal in (
-            ("breakfast", day.breakfast),
-            ("lunch", day.lunch),
-            ("dinner", day.dinner),
-        ):
-            if len(meal.description) < 3:
-                errors.append(f"incomplete_meal_day_{day.day}_{meal_name}")
+    season = season_for_date(generated_on)
+    region = region_for_city(profile.city)
+    for term in out_of_season_terms(region, season):
+        if _contains(text, term):
+            errors.append(f"out_of_season_food: {term}")
+            failed.append("nutrition_season")
+
+    for table in plan.tables:
+        for index, option in enumerate(table.options, start=1):
+            if len(option.food_items) < 3:
+                errors.append(f"incomplete_meal_option_{table.meal}_{index}")
                 failed.append("nutrition_completeness")
 
 
@@ -182,8 +204,8 @@ def _validate_fitness(
     from config.constants import WORKOUT_DURATION_MINUTES
 
     training_days = [entry for entry in entries if not entry.is_rest_day]
-    if len(training_days) > profile.workout_days:
-        errors.append("too_many_training_days")
+    if len(training_days) != profile.workout_days:
+        errors.append("training_days_mismatch_selected_days")
         failed.append("fitness_availability")
 
     duration = getattr(profile.workout_duration, "value", profile.workout_duration)
@@ -192,13 +214,21 @@ def _validate_fitness(
         if (
             expected_minutes is not None
             and entry.duration_minutes is not None
-            and abs(entry.duration_minutes - expected_minutes) > 15
+            and abs(entry.duration_minutes - expected_minutes) > 5
         ):
             errors.append(f"session_duration_mismatch_day_{entry.day}")
             failed.append("fitness_duration")
         if not entry.exercises:
             errors.append(f"no_exercises_day_{entry.day}")
             failed.append("fitness_completeness")
+        for exercise in entry.exercises:
+            missing = (exercise.unit == "reps" and not exercise.rep_range) or (
+                exercise.unit in ("seconds", "duration")
+                and exercise.duration_seconds is None
+            )
+            if missing:
+                errors.append(f"missing_exercise_prescription_day_{entry.day}")
+                failed.append("fitness_completeness")
         if entry.duration_minutes is not None and not (
             10 <= entry.duration_minutes <= 480
         ):
@@ -210,7 +240,12 @@ def _validate_fitness(
             failed.append("fitness_recovery")
 
     text = _fitness_text(plan)
+    activity_types = [
+        getattr(item, "value", item) for item in profile.activity_types
+    ]
     environment = getattr(profile.workout_preference, "value", profile.workout_preference)
+    if "gym" in activity_types:
+        environment = "gym"
     for term in EQUIPMENT_BY_ENVIRONMENT.get(environment, ()):
         if _contains(text, term):
             errors.append(f"unavailable_equipment: {term}")
@@ -237,6 +272,15 @@ def _validate_fitness(
     if not plan.safety_notes and safety.professional_review_required:
         errors.append("missing_professional_review_note")
         failed.append("fitness_safety")
+
+    focus_text = " ".join(entry.focus for entry in entries).lower()
+    covered = sum(
+        1
+        for group in ("chest", "back", "leg", "shoulder", "core", "cardio", "full body")
+        if group in focus_text
+    )
+    if covered < 3:
+        warnings.append("full_body_coverage_unclear")
 
 
 def _validate_consistency(
@@ -266,6 +310,7 @@ def validate_outputs(
     nutrition: NutritionPlan | None,
     fitness: FitnessPlan | None,
     safety: SafetyAssessment,
+    generated_on: date | None = None,
 ) -> ValidationResult:
     """Run all hard checks and return a structured validation result."""
 
@@ -273,7 +318,9 @@ def validate_outputs(
     warnings: list[str] = []
     failed: list[str] = []
 
-    _validate_nutrition(profile, nutrition, safety, errors, warnings, failed)
+    _validate_nutrition(
+        profile, nutrition, safety, errors, warnings, failed, generated_on
+    )
     _validate_fitness(profile, fitness, safety, errors, warnings, failed)
     _validate_consistency(profile, nutrition, fitness, errors, failed)
 
@@ -327,6 +374,10 @@ def split_feedback_by_agent(errors: Iterable[str]) -> tuple[list[str], list[str]
                 "unsupported_claim",
                 "implausible_calorie",
                 "incomplete_meal",
+                "meal_table",
+                "meal_tables",
+                "kcal_share",
+                "out_of_season",
                 "no_calorie",
             )
         )
@@ -340,6 +391,7 @@ def split_feedback_by_agent(errors: Iterable[str]) -> tuple[list[str], list[str]
                 "fitness",
                 "weekly",
                 "too_many",
+                "training_days_mismatch",
                 "no_exercises",
                 "implausible_duration",
                 "session_duration_mismatch",
@@ -347,6 +399,7 @@ def split_feedback_by_agent(errors: Iterable[str]) -> tuple[list[str], list[str]
                 "unavailable_equipment",
                 "incompatible_exercise",
                 "missing_warmup",
+                "missing_exercise_prescription",
             )
         )
     ]

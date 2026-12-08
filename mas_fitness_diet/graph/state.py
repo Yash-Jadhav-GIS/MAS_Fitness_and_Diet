@@ -11,8 +11,11 @@ from typing import Any, TypedDict
 
 class FitnessDietState(TypedDict, total=False):
     request_id: str
+    generated_on: str | None
     user_profile: dict[str, Any]
     calculated_metrics: dict[str, Any]
+    reported_weight_kg: float | None
+    previous_target_kcal: float | None
     profile_analysis: dict[str, Any]
     safety_assessment: dict[str, Any]
     nutrition_plan: dict[str, Any] | None

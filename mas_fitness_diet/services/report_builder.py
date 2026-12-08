@@ -78,6 +78,10 @@ def build_report_data(state: dict[str, Any]) -> ReportData:
     if fitness is not None:
         recommendations.extend(fitness.recommendations)
 
+    def humanize(raw: Any) -> str:
+        text = getattr(raw, "value", raw)
+        return str(text).replace("_", " ").title() if text is not None else "Not specified"
+
     def value(field: str):
         raw = getattr(profile, field)
         return getattr(raw, "value", raw)
@@ -86,22 +90,48 @@ def build_report_data(state: dict[str, Any]) -> ReportData:
         items = getattr(profile, field)
         return ", ".join(items) if items else "Not reported"
 
+    measurements = profile.body_measurements
+    measurement_text = (
+        ", ".join(
+            f"{name.replace('_cm', '')}: {getattr(measurements, name)} cm"
+            for name in ("chest_cm", "waist_cm", "belly_cm", "thigh_cm", "neck_cm", "hip_cm")
+            if getattr(measurements, name) is not None
+        )
+        if measurements
+        else ""
+    )
+    activity_text = (
+        ", ".join(humanize(item) for item in profile.activity_types)
+        if profile.activity_types
+        else humanize(profile.workout_preference)
+    )
+
     profile_details: dict[str, Any] = {
         "Age": profile.age,
-        "Gender": str(value("gender")).replace("_", " ").title(),
+        "Date of birth": profile.date_of_birth.isoformat() if profile.date_of_birth else "Not reported",
+        "Gender": humanize(profile.gender),
         "Location": profile.location,
+        "Canonical city": (
+            f"{profile.city.name}, {profile.city.country} "
+            f"({profile.city.latitude}, {profile.city.longitude})"
+            if profile.city
+            else "Not reported"
+        ),
         "Height (cm)": profile.height_cm,
         "Current weight (kg)": profile.weight_kg,
         "Target weight (kg)": value("target_weight_kg") or "Not specified",
-        "Activity level": str(value("activity_level")).replace("_", " ").title(),
-        "Workout preference": str(value("workout_preference")).title(),
-        "Experience level": str(value("experience_level")).title(),
+        "Activity level": humanize(profile.activity_level),
+        "Activity types": activity_text,
+        "Workout preference": humanize(profile.workout_preference),
+        "Experience level": humanize(profile.experience_level),
         "Available workout days": profile.workout_days,
-        "Session duration": value("workout_duration"),
-        "Food preference": str(value("food_preference")).replace("_", " ").title(),
-        "Cuisine preference": str(value("cuisine_preference")).title(),
+        "Session duration": humanize(profile.workout_duration),
+        "Body measurements": measurement_text or "Not reported",
+        "Goal mode": humanize(profile.goal_mode),
+        "Food preference": humanize(profile.food_preference),
+        "Cuisine preference": humanize(profile.cuisine_preference),
         "Meals per day": profile.meals_per_day,
-        "Budget": str(value("budget")).title(),
+        "Budget": humanize(profile.budget),
         "Medical conditions": joined("medical_conditions"),
         "Allergies": joined("allergies"),
         "Medications": profile.medications or "Not reported",
@@ -117,6 +147,7 @@ def build_report_data(state: dict[str, Any]) -> ReportData:
         fitness_goal=getattr(profile.fitness_goal, "value", profile.fitness_goal),
         profile_summary=" ".join(summary_parts),
         metrics=metrics,
+        profile=profile.model_dump(mode="json"),
         nutrition=nutrition,
         fitness=fitness,
         safety_notes=list(dict.fromkeys(note for note in safety_notes if note)),

@@ -1,10 +1,14 @@
-"""Nutrition plan output contract (HLD Part II, section 27)."""
+"""Nutrition plan output contract: four meal tables of ten options each."""
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, field_validator
+from typing import Literal
 
-from config.constants import NUMBER_OF_PLAN_DAYS
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from config.constants import MEAL_KCAL_SPLIT, NUMBER_OF_MEAL_OPTIONS
+
+MEAL_NAMES = ("breakfast", "lunch", "snacks", "dinner")
 
 
 class NutrientEstimate(BaseModel):
@@ -17,36 +21,42 @@ class NutrientEstimate(BaseModel):
     note: str | None = None
 
 
-class Meal(BaseModel):
-    name: str = Field(min_length=1)
-    description: str = Field(min_length=1)
-    portions: str = Field(min_length=1)
-    estimated_nutrition: NutrientEstimate | None = None
+class MealOption(BaseModel):
+    option: str = Field(min_length=1)
+    food_items: str = Field(min_length=1)
+    total_kcal: float | None = Field(default=None, ge=0)
+    note: str | None = None
 
 
-class DayMeals(BaseModel):
-    day: int = Field(ge=1, le=NUMBER_OF_PLAN_DAYS)
-    breakfast: Meal
-    lunch: Meal
-    snack: Meal | None = None
-    dinner: Meal
+class MealTable(BaseModel):
+    meal: Literal["breakfast", "lunch", "snacks", "dinner"]
+    kcal_share_pct: float = Field(ge=0, le=100)
+    options: list[MealOption] = Field(
+        min_length=NUMBER_OF_MEAL_OPTIONS, max_length=NUMBER_OF_MEAL_OPTIONS
+    )
 
 
 class NutritionPlan(BaseModel):
     strategy: str = Field(min_length=1)
     daily_targets: NutrientEstimate = Field(default_factory=NutrientEstimate)
-    meals: list[DayMeals] = Field(
-        min_length=NUMBER_OF_PLAN_DAYS, max_length=NUMBER_OF_PLAN_DAYS
-    )
+    tables: list[MealTable] = Field(min_length=4, max_length=4)
     recommendations: list[str] = Field(default_factory=list)
     safety_notes: list[str] = Field(default_factory=list)
 
-    @field_validator("meals")
+    @field_validator("tables")
     @classmethod
-    def unique_days(cls, value: list[DayMeals]) -> list[DayMeals]:
-        days = [meal.day for meal in value]
-        if len(days) != len(set(days)) or sorted(days) != list(
-            range(1, NUMBER_OF_PLAN_DAYS + 1)
-        ):
-            raise ValueError("meal plan must contain exactly one entry for days 1-7")
+    def unique_meals(cls, value: list[MealTable]) -> list[MealTable]:
+        names = [table.meal for table in value]
+        if len(names) != len(set(names)) or set(names) != set(MEAL_NAMES):
+            raise ValueError("nutrition plan needs exactly one table per meal")
         return value
+
+    @model_validator(mode="after")
+    def kcal_shares_sum_to_100(self) -> "NutritionPlan":
+        total = round(sum(table.kcal_share_pct for table in self.tables), 2)
+        if total != 100.0:
+            raise ValueError("meal kcal shares must sum to 100")
+        for table in self.tables:
+            if table.kcal_share_pct != MEAL_KCAL_SPLIT[table.meal]:
+                raise ValueError(f"{table.meal} kcal share must be {MEAL_KCAL_SPLIT[table.meal]}")
+        return self

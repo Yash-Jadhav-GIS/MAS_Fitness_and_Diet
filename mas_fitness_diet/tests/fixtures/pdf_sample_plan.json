@@ -1,0 +1,127 @@
+{
+  "request_id": "sample-weekly-plan",
+  "name": "Sample Member",
+  "city": "Nagpur",
+  "season": "winter",
+  "date": "8 Dec 2026",
+  "goal": "Weight loss",
+  "profile": {
+    "age": 30,
+    "gender": "Female",
+    "height_cm": 165,
+    "weight_kg": 65,
+    "target_weight_kg": 60,
+    "diet_type": "Vegetarian",
+    "training": "Gym + Yoga",
+    "experience": "Beginner"
+  },
+  "measurements": {
+    "waist": 80,
+    "belly": 85,
+    "hip": 100,
+    "chest": 90,
+    "body_fat_pct": 31.2,
+    "waist_hip_ratio": 0.8,
+    "waist_hip_elevated": false
+  },
+  "calories": {
+    "bmi": 23.88,
+    "tdee": 2200,
+    "target": 2000,
+    "deficit": -200,
+    "protein_g": 140,
+    "carbs_g": 220.1,
+    "fat_g": 62.2,
+    "meal_split": {
+      "Breakfast": 0.25,
+      "Lunch": 0.3,
+      "Snacks": 0.15,
+      "Dinner": 0.3
+    }
+  },
+  "meals": {
+    "Breakfast": [
+      {"name": "Oats and fruit", "items": "Oats 50 g, apple 100 g, milk 150 ml", "kcal": 380},
+      {"name": "Vegetable poha", "items": "Poha 60 g, peas 30 g, peanuts 10 g", "kcal": 390},
+      {"name": "Besan chilla", "items": "Besan 60 g, tomato 40 g, curd 100 g", "kcal": 400},
+      {"name": "Idli and sambar", "items": "Idli 3 pieces, sambar 150 ml", "kcal": 375},
+      {"name": "Paneer toast", "items": "Wholegrain bread 2 slices, paneer 60 g", "kcal": 410},
+      {"name": "Yogurt bowl", "items": "Curd 200 g, oats 30 g, banana 80 g", "kcal": 385},
+      {"name": "Upma", "items": "Semolina 60 g, vegetables 100 g", "kcal": 395},
+      {"name": "Moong chilla", "items": "Moong dal 60 g, spinach 30 g", "kcal": 380},
+      {"name": "Stuffed paratha", "items": "Wheat flour 60 g, potato 80 g, curd 80 g", "kcal": 405},
+      {"name": "Sprout bowl", "items": "Moong sprouts 150 g, yogurt 100 g", "kcal": 370}
+    ],
+    "Lunch": [
+      {"name": "Dal rice plate", "items": "Rice 150 g, dal 180 g, salad 100 g", "kcal": 600},
+      {"name": "Paneer roti plate", "items": "Roti 2, paneer 100 g, vegetables 100 g", "kcal": 610},
+      {"name": "Chickpea bowl", "items": "Chickpeas 150 g, rice 100 g, salad 80 g", "kcal": 590},
+      {"name": "Rajma rice", "items": "Rajma 160 g, rice 140 g, cucumber 80 g", "kcal": 620},
+      {"name": "Tofu wrap", "items": "Wrap 1, tofu 120 g, vegetables 100 g", "kcal": 580},
+      {"name": "Vegetable khichdi", "items": "Rice 70 g, lentils 60 g, vegetables 100 g", "kcal": 600},
+      {"name": "Palak paneer", "items": "Paneer 100 g, spinach 120 g, roti 2", "kcal": 610},
+      {"name": "Lentil salad", "items": "Lentils 160 g, vegetables 120 g, curd 80 g", "kcal": 570},
+      {"name": "Soya pulao", "items": "Rice 140 g, soya chunks 40 g, vegetables 80 g", "kcal": 615},
+      {"name": "Mixed bean plate", "items": "Beans 150 g, roti 2, salad 100 g", "kcal": 605}
+    ],
+    "Snacks": [
+      {"name": "Fruit and curd", "items": "Orange 150 g, curd 100 g", "kcal": 290},
+      {"name": "Roasted chana", "items": "Chana 40 g, lemon 10 g", "kcal": 280},
+      {"name": "Peanut banana", "items": "Banana 100 g, peanuts 15 g", "kcal": 300},
+      {"name": "Sprouts", "items": "Moong sprouts 120 g, tomato 50 g", "kcal": 275},
+      {"name": "Lassi and apple", "items": "Unsweetened lassi 180 ml, apple 100 g", "kcal": 290},
+      {"name": "Makhana", "items": "Makhana 30 g, almonds 8 g", "kcal": 285},
+      {"name": "Paneer cubes", "items": "Paneer 70 g, cucumber 80 g", "kcal": 300},
+      {"name": "Hummus and carrot", "items": "Hummus 40 g, carrot 100 g", "kcal": 295},
+      {"name": "Yogurt and seeds", "items": "Curd 150 g, chia seeds 8 g", "kcal": 280},
+      {"name": "Corn chaat", "items": "Corn 100 g, tomato 50 g, lemon 5 g", "kcal": 290}
+    ],
+    "Dinner": [
+      {"name": "Tofu and vegetables", "items": "Tofu 130 g, vegetables 180 g, roti 1", "kcal": 590},
+      {"name": "Dal and roti", "items": "Dal 180 g, roti 2, vegetables 100 g", "kcal": 600},
+      {"name": "Paneer salad", "items": "Paneer 100 g, salad 180 g, roti 1", "kcal": 610},
+      {"name": "Vegetable pulao", "items": "Rice 130 g, vegetables 160 g, curd 80 g", "kcal": 580},
+      {"name": "Soya curry", "items": "Soya chunks 45 g, curry 150 g, roti 1", "kcal": 605},
+      {"name": "Lentil soup", "items": "Lentils 170 g, vegetables 120 g, toast 1 slice", "kcal": 570},
+      {"name": "Stuffed capsicum", "items": "Capsicum 150 g, paneer 80 g, rice 80 g", "kcal": 600},
+      {"name": "Chickpea salad", "items": "Chickpeas 130 g, salad 160 g, curd 60 g", "kcal": 590},
+      {"name": "Vegetable omelette alternative", "items": "Tofu 120 g, vegetables 100 g, roti 1", "kcal": 580},
+      {"name": "Spinach dal", "items": "Dal 160 g, spinach 80 g, roti 2", "kcal": 610}
+    ]
+  },
+  "weekly_schedule": [
+    {"day": "Monday", "workout": "Full body A", "Breakfast": "Oats and fruit", "Lunch": "Dal rice plate", "Snacks": "Fruit and curd", "Dinner": "Tofu and vegetables"},
+    {"day": "Tuesday", "workout": "Rest", "Breakfast": "Vegetable poha", "Lunch": "Paneer roti plate", "Snacks": "Roasted chana", "Dinner": "Dal and roti"},
+    {"day": "Wednesday", "workout": "Full body B", "Breakfast": "Besan chilla", "Lunch": "Chickpea bowl", "Snacks": "Peanut banana", "Dinner": "Paneer salad"},
+    {"day": "Thursday", "workout": "Rest", "Breakfast": "Idli and sambar", "Lunch": "Rajma rice", "Snacks": "Sprouts", "Dinner": "Vegetable pulao"},
+    {"day": "Friday", "workout": "Full body C", "Breakfast": "Paneer toast", "Lunch": "Tofu wrap", "Snacks": "Lassi and apple", "Dinner": "Soya curry"},
+    {"day": "Saturday", "workout": "Rest", "Breakfast": "Yogurt bowl", "Lunch": "Vegetable khichdi", "Snacks": "Makhana", "Dinner": "Lentil soup"},
+    {"day": "Sunday", "workout": "Rest", "Breakfast": "Upma", "Lunch": "Palak paneer", "Snacks": "Paneer cubes", "Dinner": "Stuffed capsicum"}
+  ],
+  "workouts": [
+    {"title": "Full body A", "exercises": [{"name": "Goblet squat", "sets": 3, "reps": "8-10", "weight": "Light dumbbell"}, {"name": "Chest press", "sets": 3, "reps": "8-12", "weight": "Moderate"}, {"name": "Row", "sets": 3, "reps": "10-12", "weight": "Light"}]},
+    {"title": "Full body B", "exercises": [{"name": "Hip hinge", "sets": 3, "reps": "8-10", "weight": "Light"}, {"name": "Overhead press", "sets": 3, "reps": "8-10", "weight": "Light"}, {"name": "Plank", "sets": 3, "reps": "30 sec", "weight": "Bodyweight"}]},
+    {"title": "Full body C", "exercises": [{"name": "Step-up", "sets": 3, "reps": "10/leg", "weight": "Bodyweight"}, {"name": "Lat pulldown", "sets": 3, "reps": "8-12", "weight": "Light"}, {"name": "Dead bug", "sets": 3, "reps": "10/side", "weight": "Bodyweight"}]}
+  ],
+  "seasonal": {
+    "fruits": ["Orange", "Guava"],
+    "vegetables": ["Spinach", "Carrot"],
+    "nutrients": ""
+  },
+  "tips": ["Progress gradually and stop if pain occurs."],
+  "safety": ["Nutrition and fitness estimates are informational only."],
+  "options": {
+    "include_dashboard": true,
+    "include_profile": true,
+    "include_diet": true,
+    "include_workout": true,
+    "include_checkin": true,
+    "include_seasonal": true,
+    "workout_days": 3,
+    "plan_days": 7,
+    "meal_slots": ["Breakfast", "Lunch", "Snacks", "Dinner"],
+    "options_per_meal": 10,
+    "checkin_weeks": 4,
+    "rest_day_style": "show"
+  }
+}

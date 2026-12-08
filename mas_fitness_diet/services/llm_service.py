@@ -138,7 +138,9 @@ class LLMService:
                 if attempt < self.settings.max_transport_retries:
                     delay = self.settings.retry_base_delay_seconds * (2**attempt)
                     self._logger.warning(
-                        "llm_transient_retry",
+                        "LLM RETRY type=transport attempt=%s delay_seconds=%s",
+                        attempt + 1,
+                        delay,
                         extra={"attempt": attempt + 1, "delay_seconds": delay},
                     )
                     if delay:
@@ -208,7 +210,7 @@ class LLMService:
                 raise last_content_error
 
             self._logger.warning(
-                "llm_content_retry attempt=%s fields=%s",
+                "LLM RETRY type=content attempt=%s fields=%s",
                 attempt + 1,
                 fields,
                 extra={"attempt": attempt + 1, "fields": fields},

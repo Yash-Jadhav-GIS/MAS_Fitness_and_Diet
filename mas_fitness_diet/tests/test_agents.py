@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
 import pytest
 
@@ -76,7 +77,8 @@ def test_nutrition_and_fitness_agents_return_schema_objects():
     guidance = build_safety_guidance(safety, profile)
     nutrition = run_nutrition_generation(service, profile, metrics, analysis, safety, guidance)
     fitness = run_fitness_generation(service, profile, metrics, analysis, safety, guidance)
-    assert len(nutrition.meals) == 7
+    assert len(nutrition.tables) == 4
+    assert all(len(table.options) == 10 for table in nutrition.tables)
     assert len(fitness.weekly_schedule) == 7
     assert {call["agent"] for call in calls.calls} == {AGENT_KEYS[1], AGENT_KEYS[2]}
 
@@ -93,7 +95,7 @@ def test_correction_feedback_is_injected():
         build_safety_guidance(safety, profile),
         correction_feedback=["restricted_food_included: peanut"],
     )
-    assert result.meals[0].day == 1
+    assert result.tables[0].meal == "breakfast"
     assert "CORRECTION REQUIRED" in calls.calls[0]["user"]
     assert "peanut" in calls.calls[0]["user"]
 
@@ -211,3 +213,44 @@ def test_content_retries_are_bounded():
     profile, metrics, _, _ = _context()
     with pytest.raises(StructuredOutputError):
         run_profile_analysis(service, profile, metrics)
+
+
+def test_nutrition_prompt_carries_season_and_table_rules():
+    from prompts.nutrition_prompt import build_user_prompt
+
+    profile = UserProfile.model_validate(
+        valid_profile_data(
+            city={"name": "Nagpur", "latitude": 21.15, "longitude": 79.09, "country": "IN"}
+        )
+    )
+    metrics = calculate_metrics(profile, generated_on=date(2026, 10, 15))
+    analysis = ProfileAnalysis(goal_summary="Maintenance", experience_level="beginner")
+
+    prompt = build_user_prompt(profile, metrics, analysis, [])
+
+    assert "REGION: IN" in prompt
+    assert "SEASON: autumn" in prompt
+    assert "mango" in prompt  # listed as out-of-season for autumn
+    assert "exactly four tables" in prompt
+    assert "exactly ten options" in prompt
+    assert "kcal_share_pct" in prompt
+
+
+def test_fitness_prompt_requires_unit_aware_and_varied_prescriptions():
+    from prompts.fitness_prompt import build_user_prompt
+
+    profile = UserProfile.model_validate(
+        valid_profile_data(activity_types=["gym", "yoga"], workout_days=5)
+    )
+    metrics = calculate_metrics(profile)
+    analysis = ProfileAnalysis(goal_summary="Maintenance", experience_level="beginner")
+
+    prompt = build_user_prompt(profile, metrics, analysis, [])
+
+    assert "Use exactly 5" in prompt
+    assert "Activity types:" in prompt
+    assert "gym" in prompt and "yoga" in prompt
+    assert "cover the full body" in prompt
+    assert 'unit="reps"' in prompt
+    assert 'unit="seconds"' in prompt and '"duration"' in prompt
+    assert "rep_range" in prompt and "duration_seconds" in prompt
